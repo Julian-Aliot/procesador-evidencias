@@ -11,3 +11,5 @@ Revisa todas las páginas y hojas relevantes, incluidos objetos incrustados, hoj
 Las columnas detectadas se calculan con los listados aportados en este envío, preservando códigos y nombres canónicos. Los alias del catálogo proceden del usuario. Los vínculos observados entre cuenta y perfil se citan en la extracción y se contrastan con ese catálogo. Conserva los archivos originales de los listados en el área técnica del envío y documenta sus ubicaciones.
 
 Los bloqueos se retiran solo tras comprobar que ningún escritor sigue activo. Ante errores conserva el envío y reintenta completarlo. Una incidencia de Drive se resuelve reintentando la transferencia del mismo resultado.
+
+En cada envío intentar automáticamente ambas entregas del mismo ZIP, como adjunto descargable y en Drive privado, siguiendo references/entrega.md. La ausencia o fallo de una vía permite completar la otra y comunicar la transferencia pendiente.

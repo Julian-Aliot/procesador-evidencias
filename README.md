@@ -1,6 +1,6 @@
 # Analizador de evidencias
 
-Versión 1.4.0. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos en Google Drive privado.
+Versión 1.4.2. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos mediante adjunto descargable y Google Drive privado.
 
 ## Uso sencillo
 
@@ -16,7 +16,7 @@ Las columnas NOMBRE BONIFICADO y CÓDIGO BONIFICADO se calculan a partir de coin
 
 ## Dependencias y lectura
 
-Se necesitan Python 3.10+ y openpyxl 3.1. El ayudante `NO TOCAR/herramientas/entorno-codex.sh` comprueba dependencias y lectores disponibles. La instalación se explica y autoriza antes de ejecutarla. El entorno de Codex debe proporcionar visión para imágenes y escaneos, lectores PDF locales para extraer/renderizar y una conexión Drive con subida binaria para entregar.
+Se necesitan Python 3.10+ y openpyxl 3.1. El ayudante `NO TOCAR/herramientas/entorno-codex.sh` comprueba dependencias y lectores disponibles. La instalación se explica y autoriza antes de ejecutarla. El entorno de Codex debe proporcionar visión para imágenes y escaneos, lectores PDF locales para extraer/renderizar y un mecanismo de adjunto descargable o una conexión Drive con subida binaria para transferir los resultados. El agente intenta ambas vías disponibles automáticamente.
 
 Los scripts de lectura apoyan PDF, imágenes mediante visión del agente, XLSX/XLSM, texto y formatos Office/OpenDocument. XLS y DOC necesitan un lector compatible disponible. Los documentos que no se puedan leer se conservan y se explican como pendientes. El agente interpreta los documentos con evidencias de origen; los scripts realizan los controles y generan el Excel de dos hojas localmente con openpyxl.
 
@@ -30,7 +30,7 @@ Tras publicarlo puedes configurar la URL real en `NO TOCAR/config/config.json`, 
 
 Puedes pegar este texto y sustituir la URL cuando exista.
 
-> Descarga la rama main de MI_REPOSITORIO en una carpeta nueva y ábrela como raíz del proyecto. Lee AGENTS.md, NO TOCAR/AGENTS.md y NO TOCAR/skills/analizador-evidencias/SKILL.md con sus referencias. Comprueba las dependencias y la subida a mi Drive conectado. Cada envío es independiente. Analiza únicamente los adjuntos que seleccione, conserva anteriores y entrega únicamente el ZIP privado con el Excel y las evidencias. Espera a que adjunte evidencias e indique el cliente. Si aporto listados de personal bonificado o códigos de proyecto, úsalos para las dos columnas de detección.
+> Descarga la rama main de MI_REPOSITORIO en una carpeta nueva y ábrela como raíz del proyecto. Lee AGENTS.md, NO TOCAR/AGENTS.md y NO TOCAR/skills/analizador-evidencias/SKILL.md con sus referencias. Comprueba las dependencias y las dos capacidades de entrega de entrega.md. Intenta adjuntar el ZIP y subirlo también a mi Drive conectado, sin preguntarme qué vía usar. Cada envío es independiente. Analiza únicamente los adjuntos que seleccione, conserva anteriores y entrega únicamente el ZIP privado con el Excel y las evidencias. Espera a que adjunte evidencias e indique el cliente. Si aporto listados de personal bonificado o códigos de proyecto, úsalos para las dos columnas de detección.
 
 ## Verificación del programa
 
@@ -40,7 +40,7 @@ Las pruebas locales usan datos sintéticos dentro de directorios temporales. Com
 python -m unittest discover -s 'NO TOCAR/tests' -v
 ```
 
-Este paquete contiene programa, documentación y plantillas vacías. Las entregas de usuarios contienen sus propios resultados y se guardan privadas en Drive.
+Este paquete contiene programa, documentación y plantillas vacías. Las entregas de usuarios contienen sus propios resultados y se entregan como adjunto descargable y se guardan también privadas en Drive cuando ambas capacidades están disponibles.
 
 ## Resumen documental (versión 1.4.0)
 

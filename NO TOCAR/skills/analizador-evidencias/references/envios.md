@@ -2,7 +2,7 @@
 
 Usa la carpeta del proyecto como raíz. Los siguientes comandos se ejecutan en ella, con Python 3.10+ disponible.
 
-1. Carga el ayudante de entorno y comprueba la conexión de Drive, incluida la herramienta para subir archivos binarios.
+1. Cargar el ayudante de entorno y comprobar las capacidades de adjunto descargable y de subida binaria a Drive según entrega.md. La falta de una vía permite continuar con la otra.
 2. Descarga los adjuntos mediante el mecanismo de archivos de la sesión a una ubicación técnica. Selecciona únicamente las evidencias expresas. Un ZIP de listados se puede descomprimir con las mismas comprobaciones de `safe_members` en un directorio nuevo bajo el envío, sin incorporarlo como evidencia.
 3. Ejecuta el preparador. Devuelve las rutas de envío, extracción y catálogo.
 
@@ -23,10 +23,12 @@ python 'NO TOCAR/skills/analizador-evidencias/scripts/envios.py' completar \
 ```
 
 7. El script verifica identidades y originales, cruza listados, copia documentos, genera y vuelve a abrir el XLSX y valida el contenido del ZIP. Publica en `resultados/<cliente>/<envío>/`. Devuelve únicamente la ruta del ZIP, junto con recuentos y hashes.
-8. Comprueba el informe `<envío>/entrega.json`. Cada documento tiene una copia y una o varias filas. Verifica también los hashes de los listados originales antes de entregar. Publica únicamente el ZIP devuelto y comparte solo su enlace.
+8. Comprueba el informe `<envío>/entrega.json`. Cada documento tiene una copia y una o varias filas. Verifica también los hashes de los listados originales antes de entregar. Entregar únicamente el ZIP devuelto por ambas vías de entrega.md y compartir sus dos enlaces verificados, o el disponible con la otra transferencia pendiente.
 
 Los originales adjuntos deben seguir disponibles para verificar su integridad al completar o reintentar. Si desaparecen, conserva el envío y restaura sus archivos exactos. Un bloqueo de escritor exige comprobar primero si hay un proceso activo. Las salidas existentes se verifican al reintentar; los cambios externos se comunican para conciliación.
 
 Un error durante el trabajo conserva las áreas técnicas para diagnóstico. La publicación final usa una carpeta nueva. Cada entrega incorpora un informe previo a la publicación que permite recuperar una interrupción posterior. Un ZIP de entrega perdido o dañado se reconstruye desde la copia técnica verificada.
 
 Al preparar el envío, pasa el Excel o CSV de personal con --personal y el de proyectos con --proyectos. Un libro con ambas hojas puede usarse para ambos parámetros. Comprueba referencias_importadas. Si los encabezados o el formato requieren lectura manual, conserva los listados y completa catalogo.json con los valores y ubicaciones verificados antes de ejecutar completar. Los listados son opcionales e independientes.
+
+Intentar siempre las dos entregas del mismo ZIP terminado, como adjunto descargable en la conversación y en Drive privado, según entrega.md. Comunicar por separado el resultado de cada transferencia.
