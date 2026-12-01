@@ -22,7 +22,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSION = '1.5.0'
+VERSION = '1.5.1'
 HEADERS = ['NOMBRE DETECTADO', 'NOMBRE BONIFICADO', 'CÓDIGO DETECTADO', 'CÓDIGO BONIFICADO',
            'FECHA', 'TÍTULO TAREA', 'RESUMEN EVIDENCIA', 'UBICACIÓN', 'ARCHIVO EVIDENCIA',
            'REVISIÓN', 'DESCRIPCIÓN TAREA']
@@ -775,10 +775,12 @@ def finish(root, envio_path, review=False):
         inputs_hash = [digest(envio / name) for name in ['extraccion.json', 'catalogo.json']]
         destination = root / 'resultados' / simple_name(manifest['cliente']) / envio.name
         archive = envio / 'entrega.zip'
-        public_zip = destination / 'entrega.zip'
+        public_zip = destination / (simple_name(manifest['cliente']) + ' - Evidencias.zip')
         receipt = envio / 'entrega.json'
-        if receipt.exists() and not review:
-            report = read_json(receipt)
+        report = read_json(receipt) if receipt.exists() else None
+        if report is not None:
+            public_zip = destination / Path(report['zip']).name
+        if report is not None and not review:
             if report['datos_sha256'] != inputs_hash:
                 raise ValueError('La entrega ya existe con otros datos. Conserva la entrega y crea otro envío.')
             if 'excel' in report:  # Una entrega anterior conserva su formato y sus archivos.
@@ -806,8 +808,8 @@ def finish(root, envio_path, review=False):
             unmatched = [row for row in rows if row['persona'] and not row['values'][1]]
             check = {'estado': 'previsto', 'filas_detalle': len(rows),
                      'detecciones': sum(bool(row['persona']) for row in rows), 'zip_comprobado': False}
-            if receipt.exists():
-                previous = read_json(receipt)
+            if report is not None:
+                previous = report
                 if previous['datos_sha256'] != inputs_hash or previous.get('version') != VERSION:
                     check['estado'] = 'entrega_anterior'
                     check['motivo'] = 'La entrega existente usa otros datos o una versión anterior.'

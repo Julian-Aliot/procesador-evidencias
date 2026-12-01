@@ -63,6 +63,7 @@ class EnvioTests(unittest.TestCase):
         self.fill(envio, twice=True)
         report = engine.finish(self.root, envio)
         self.assertEqual((report['documentos'], report['copias'], report['filas']), (1, 1, 2))
+        self.assertEqual(Path(report['zip']).name, 'Cliente - Evidencias.zip')
         wb = self.workbook(report)
         self.addCleanup(wb.close)
         self.assertEqual(wb.sheetnames, ['Resumen', 'DETALLE'])
@@ -81,6 +82,26 @@ class EnvioTests(unittest.TestCase):
         Path(report['zip']).unlink()
         repaired = engine.finish(self.root, envio)
         self.assertTrue(Path(repaired['zip']).is_file())
+
+    def test_nombre_zip_con_espacios_acentos_y_reintento_antiguo(self):
+        envio = Path(engine.prepare(self.root, 'Empresa Innovación SL', [self.source])['envio'])
+        self.fill(envio)
+        report = engine.finish(self.root, envio)
+        path = Path(report['zip'])
+        self.assertEqual(path.name, 'Empresa Innovación SL - Evidencias.zip')
+        self.assertTrue(path.is_file())
+        self.assertEqual(engine.finish(self.root, envio), report)
+        # Una entrega anterior conserva su nombre y puede recuperarse.
+        legacy = path.with_name('entrega.zip')
+        path.rename(legacy)
+        report['zip'] = str(legacy)
+        engine.write_json(envio / 'entrega.json', report)
+        self.assertEqual(engine.finish(self.root, envio), report)
+        self.assertTrue(engine.finish(self.root, envio, review=True)['comprobacion_detalle']['zip_comprobado'])
+        legacy.unlink()
+        self.assertEqual(engine.finish(self.root, envio), report)
+        self.assertTrue(legacy.is_file())
+        self.assertFalse(path.exists())
 
     def test_seven_documents_summary_and_person_task_trace(self):
         sources = []

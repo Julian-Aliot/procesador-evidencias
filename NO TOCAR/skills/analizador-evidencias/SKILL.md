@@ -3,7 +3,7 @@ name: analizador-evidencias
 description: Analiza imágenes, PDF, hojas de cálculo y documentos de tareas o participación, detecta personas y proyectos y contrasta listados aportados por envío independiente. Genera un ZIP con Excel de dos hojas y evidencias mediante adjunto descargable y Drive privado.
 ---
 
-# Analizador de evidencias 1.5.0
+# Analizador de evidencias 1.5.1
 
 ## Preparación
 
@@ -21,7 +21,7 @@ Lee [extraccion.md](references/extraccion.md), [listados.md](references/listados
 
 Ejecuta `scripts/envios.py completar` y revisa sus recuentos. Cada documento debe tener una copia y al menos una fila; varias actividades producen varias filas. Revisa las dos hojas: Resumen (una fila por documento) y DETALLE (once columnas, una fila por persona/tarea), fechas reales, textos literales, enlaces a `evidencias/` y ZIP válido. Los campos ausentes quedan vacíos con sus motivos de revisión.
 
-Aplicar [entrega.md](references/entrega.md) para intentar siempre ambas entregas del mismo ZIP, como adjunto descargable y en Drive privado. Verificar las dos transferencias. Devolver ambos enlaces reales cuando estén disponibles, o el disponible con la otra transferencia pendiente. No pedir elección de vía ni exigir Drive para procesar y entregar un adjunto.
+El ZIP de cada envío nuevo se llama `<Nombre Empresa> - Evidencias.zip`, usando el cliente indicado. Aplicar [entrega.md](references/entrega.md) para intentar siempre ambas entregas del mismo ZIP, como adjunto descargable y en Drive privado. Verificar las dos transferencias. Devolver ambos enlaces reales cuando estén disponibles, o el disponible con la otra transferencia pendiente. No pedir elección de vía ni exigir Drive para procesar y entregar un adjunto.
 
 ## Criterios
 

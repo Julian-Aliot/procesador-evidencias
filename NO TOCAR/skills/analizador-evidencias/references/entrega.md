@@ -2,6 +2,8 @@
 
 En cada ejecución intentar automáticamente ambas entregas del mismo ZIP terminado, como adjunto descargable en la conversación y como archivo privado en Google Drive. Aplicar las dos sin preguntar qué vía usar. Una entrega correcta por una vía permite continuar con el intento por la otra. Conservar el ZIP y sus resultados para reintentar únicamente las transferencias pendientes.
 
+El ZIP publicado para cada envío nuevo se llama `<Nombre Empresa> - Evidencias.zip`, usando el nombre de cliente indicado, con espacios y acentos. Usar ese nombre tanto en el adjunto como en Drive. Las entregas ya completadas conservan su nombre al reintentarlas.
+
 ## Preparación y comprobación
 
 Comprobar las capacidades reales de adjuntar archivos y de subir binarios a Drive al preparar el envío. La ausencia de una conexión o herramienta no bloquea el procesamiento ni la otra vía. Informar de la limitación concreta y continuar con las capacidades disponibles. No exigir que el usuario conecte Drive para obtener el adjunto ni pedirle que ejecute comandos para recuperar una entrega.
