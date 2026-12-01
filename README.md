@@ -1,6 +1,6 @@
 # Analizador de evidencias
 
-Versión 1.5.1. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos mediante adjunto descargable y Google Drive privado.
+Versión 1.5.2. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos mediante adjunto descargable y Google Drive privado.
 
 ## Uso sencillo
 

@@ -3,7 +3,7 @@ name: analizador-evidencias
 description: Analiza imágenes, PDF, hojas de cálculo y documentos de tareas o participación, detecta personas y proyectos y contrasta listados aportados por envío independiente. Genera un ZIP con Excel de dos hojas y evidencias mediante adjunto descargable y Drive privado.
 ---
 
-# Analizador de evidencias 1.5.1
+# Analizador de evidencias 1.5.2
 
 ## Preparación
 
@@ -44,3 +44,5 @@ DETALLE es la fuente principal del gestor HTML. Antes de completar, comprobar ca
 Usar exactamente el mismo archivo de personal y los mismos alias aportados al HTML. Tras preparar, revisar referencias_importadas y listados_importados, que indican archivo, registros, alias y SHA-256. Ejecutar revisar y comprobar listado_personal y diagnostico_sin_cruce por detección, incluidos archivo, actividad, fila, ubicación y motivo. Las detecciones ambiguas conservan el literal y dejan NOMBRE BONIFICADO vacío. El agente debe verificar el listado aportado y su lectura, sin asumir acceso al archivo que el usuario abrió en su HTML local.
 
 El comando revisar conserva los recuentos y nombres_sin_cruce. Antes de completar valida las filas previstas contra la extracción. Después de completar valida también el Excel y los enlaces dentro del ZIP de esa entrega, cuando usa los mismos datos y versión. Distinguir previsto de verificado en comprobacion_detalle. Una entrega de otros datos o versión se informa como anterior y se conserva.
+
+En capturas de tablas de tareas, revisar todas las filas y columnas de personas a tamaño original, también las no resaltadas. Registrar recortes visibles con sus puntos suspensivos para el cruce con el listado. Aplicar los criterios de extraccion.md y revisar los casos pendientes por imagen antes de completar.

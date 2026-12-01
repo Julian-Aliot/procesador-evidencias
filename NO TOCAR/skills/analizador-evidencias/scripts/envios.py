@@ -22,7 +22,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSION = '1.5.1'
+VERSION = '1.5.2'
 HEADERS = ['NOMBRE DETECTADO', 'NOMBRE BONIFICADO', 'CÓDIGO DETECTADO', 'CÓDIGO BONIFICADO',
            'FECHA', 'TÍTULO TAREA', 'RESUMEN EVIDENCIA', 'UBICACIÓN', 'ARCHIVO EVIDENCIA',
            'REVISIÓN', 'DESCRIPCIÓN TAREA']
@@ -317,10 +317,38 @@ def given_first(name):
     return name
 
 
+TRUNCATED_NAME = re.compile(r'^(.*?)(?:…|\.{2,})$')
+
+
+def truncated_person_candidates(value, official_names):
+    """Match a visible cut at the end of a multiword name against the roster."""
+    marker = TRUNCATED_NAME.fullmatch(value.strip())
+    if not marker:
+        return set()
+    prefix = marker.group(1).strip()
+    if not all(c.isalpha() or c in " ,.-’'" for c in prefix):
+        return set()
+    words = name_parts(prefix)
+    if len(words) < 2 or len(words[-1]) < 3 or not any(len(w) >= 3 for w in words[:-1]):
+        return set()
+
+    candidates = set()
+    for name in official_names:
+        for rendering in {name, given_first(name)}:
+            target = name_parts(rendering)
+            if (len(target) >= len(words) and target[:len(words)-1] == words[:-1]
+                    and target[len(words)-1].startswith(words[-1])):
+                candidates.add(name)
+    return candidates
+
+
 def personal_candidates(value, index, allow_prefix=False):
     literal = normalized(value)
     if literal in index:
         return index[literal]
+    official_names = {name for owners in index.values() for name in owners}
+    if TRUNCATED_NAME.fullmatch(value.strip()):
+        return truncated_person_candidates(value, official_names)
     value = given_first(value)
     words = name_parts(value)
     if not words or not all(c.isalpha() or c in " .-’'" for c in value):
@@ -328,7 +356,7 @@ def personal_candidates(value, index, allow_prefix=False):
     variants = GIVEN_NAMES.get(words[0], set()) | {words[0]}
     candidates = set()
     # Las aproximaciones se aplican a nombres oficiales, nunca a fragmentos de alias.
-    for name in {n for owners in index.values() for n in owners}:
+    for name in official_names:
         ordered = given_first(name)
         parts = name_parts(ordered)
         if len(words) == 1:
@@ -388,6 +416,11 @@ def resolve_person(person, index, profiles, reasons, trace):
         candidates = resolved[0]
         if declared is not None:
             candidates = candidates & declared
+        elif TRUNCATED_NAME.fullmatch(literal.strip()):
+            truncated = personal_candidates(literal, index)
+            if truncated and not candidates.intersection(truncated):
+                reasons.append('Perfil incompatible con el nombre recortado: ' + literal)
+                return ''
     elif declared:
         candidates = declared
     else:
@@ -402,13 +435,16 @@ def resolve_person(person, index, profiles, reasons, trace):
         allow_prefix = person.get('rol') in {'autor', 'participante', 'responsable', 'destinatario'}
         candidates = personal_candidates(observed, index, allow_prefix=allow_prefix)
         if len(candidates) == 1:
-            trace.append('Forma contrastada con el listado: ' + observed)
+            kind = 'Nombre recortado con prefijo único en el listado: ' if TRUNCATED_NAME.fullmatch(observed.strip()) else 'Forma contrastada con el listado: '
+            trace.append(kind + observed)
     if len(candidates) == 1:
         return next(iter(candidates))
     if candidates:
         reasons.append('Coincidencia ambigua en personal bonificado: ' + literal)
     else:
-        reasons.append('Sin coincidencia confirmada en personal bonificado: ' + literal)
+        reason = ('Nombre recortado sin coincidencia confirmada en personal bonificado: '
+                  if TRUNCATED_NAME.fullmatch(literal.strip()) else 'Sin coincidencia confirmada en personal bonificado: ')
+        reasons.append(reason + literal)
     return ''
 
 

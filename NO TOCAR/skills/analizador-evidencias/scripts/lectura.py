@@ -5,7 +5,9 @@ import csv
 import io
 from datetime import date, datetime
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import unicodedata
@@ -13,6 +15,34 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from openpyxl import load_workbook
+
+
+def image_text(path):
+    warnings = ['Revisar la imagen a tamaño original. El OCR es una ayuda y puede omitir columnas, filas o caracteres.']
+    if not shutil.which('tesseract'):
+        return [], warnings + ['OCR local no disponible; revisar con visión.']
+    try:
+        result = subprocess.run(['tesseract', str(path), 'stdout', '--psm', '11', 'tsv'],
+                                env={**os.environ, 'OMP_THREAD_LIMIT': '1'},
+                                capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        return [], warnings + ['El OCR no terminó a tiempo; revisar con visión.']
+    if result.returncode:
+        return [], warnings + ['El OCR no pudo leer la imagen; revisar con visión.']
+
+    lines = {}
+    for row in csv.DictReader(io.StringIO(result.stdout.decode('utf-8', errors='replace')), delimiter='\t'):
+        if row.get('level') != '5' or not row.get('text', '').strip():
+            continue
+        key = tuple(row[k] for k in ('page_num', 'block_num', 'par_num', 'line_num'))
+        lines.setdefault(key, []).append(row)
+    fragments = []
+    for (page, *_), words in lines.items():
+        left = min(int(word['left']) for word in words)
+        top = min(int(word['top']) for word in words)
+        fragments.append({'ubicacion': f'Imagen {page}, zona x={left}, y={top} px',
+                          'texto': ' '.join(word['text'] for word in words)})
+    return fragments, warnings
 
 
 def safe_office(path):
@@ -100,6 +130,8 @@ def read_document(path, output):
                      for number, value in enumerate(decode_text(path).splitlines(), 1)]
         if suffix == '.eml':
             warnings.append('Revisar MIME y adjuntos aparte; no abrir enlaces del correo.')
+    elif suffix in {'.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff', '.bmp'}:
+        locations, warnings = image_text(path)
     else:
         locations = []
         warnings.append('Usar visión para imágenes. Otros formatos necesitan un lector local disponible; registrar los límites.')
@@ -181,11 +213,13 @@ def import_catalog(path, kind):
                 raw = ' '.join([raw.strip()] + [str(v).strip() for v in surnames])
         alias_fields = ['aliases']
         if field_name == 'nombre':
-            alias_fields.extend(['usuario', 'nombre de usuario', 'login', 'username'])
+            alias_fields.extend(['abreviaturas', 'usuario', 'nombre de usuario', 'login', 'username'])
         aliases = [row[k] for k in alias_fields if row.get(k)]
         if any(not isinstance(v, str) or v.startswith('=') for v in aliases):
             raise ValueError('Los alias deben ser texto literal separado por |.')
-        result.append({field_name: raw.strip(), 'aliases': [v.strip() for cell in aliases for v in cell.split('|') if v.strip()], 'origen': origin})
+        result.append({field_name: raw.strip(), 'aliases': list(dict.fromkeys(
+            value.strip() for cell in aliases for value in re.split(r'[|;\r\n]+', cell) if value.strip())),
+            'origen': origin})
     if not result:
         raise ValueError('El listado no contiene entradas. Revisa encabezados y selección.')
     return result

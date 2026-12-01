@@ -1,6 +1,6 @@
 {
   "programa": "analizador-evidencias",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "modo": "envios_independientes",
   "repositorio_url": "https://github.com/Julian-Aliot/procesador-evidencias",
   "rama": "main",

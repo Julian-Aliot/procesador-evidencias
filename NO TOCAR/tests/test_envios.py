@@ -386,6 +386,32 @@ class EnvioTests(unittest.TestCase):
         self.assertEqual(book['Resumen']['H3'].value, 'Vidal, Jorge\nCosta, Vicente\nLuz Mora')
         self.assertEqual(detail['A3'].value, 'Vicente.Equipo')
 
+    def test_crosses_visible_truncations_without_overwriting_literal(self):
+        envio = self.prepare()
+        self.fill(envio)
+        extraction = engine.read_json(envio / 'extraccion.json')
+        person = extraction['documentos'][0]['actividades'][0]['personas'][0]
+        person.update(valor='Elena Valde…', cita='Assigned To: Elena Valde…')
+        engine.write_json(envio / 'extraccion.json', extraction)
+        catalog = {'personal': [{'nombre': 'Valdés Ortiz, Elena', 'aliases': [], 'origen': 'Personal, A2'}]}
+        engine.write_json(envio / 'catalogo.json', catalog)
+
+        manifest = engine.read_json(envio / 'manifiesto.json')
+        rows, _ = engine.build_rows(manifest, extraction, catalog)
+        self.assertEqual(rows[0]['values'][:2], ['Elena Valde…', 'Valdés Ortiz, Elena'])
+        self.assertIn('Nombre recortado con prefijo único', rows[0]['citas'])
+        self.assertFalse(engine.finish(self.root, envio, review=True)['nombres_sin_cruce'])
+
+        catalog['personal'].append({'nombre': 'Elena Valderrama', 'aliases': [], 'origen': 'Personal, A3'})
+        rows, _ = engine.build_rows(manifest, extraction, catalog)
+        self.assertEqual(rows[0]['values'][:2], ['Elena Valde…', ''])
+        self.assertIn('ambigua', rows[0]['motivos_sin_cruce'][0])
+        index = engine.catalog_indexes(catalog)['personal']
+        self.assertFalse(engine.personal_candidates('Elena Va...', index))
+        self.assertFalse(engine.personal_candidates('Valde…', index))
+        self.assertFalse(engine.personal_candidates('Elena Valde-17...', index))
+        self.assertEqual(engine.personal_candidates('Elena Valdes...', index), {'Valdés Ortiz, Elena'})
+
     def test_conflicting_profiles_and_nicknames(self):
         def observed(name):
             return {'valor': name, 'ubicacion': 'Perfil', 'cita': 'cuenta42 · ' + name}

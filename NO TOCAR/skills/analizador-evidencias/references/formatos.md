@@ -7,7 +7,7 @@ python 'NO TOCAR/skills/analizador-evidencias/scripts/lectura.py' '/ruta/documen
   --salida '/ruta/envio/lectura-D00001'
 ```
 
-PDF digital usa pdftotext si está instalado. Un escaneo requiere visión y renderizado local, por ejemplo pdftoppm, cuando esté disponible. Revisa todas las páginas, aunque algunas ya tengan texto. Las imágenes se inspeccionan con visión de la sesión. TIFF multipágina requiere revisar todos los fotogramas con un lector local.
+PDF digital usa pdftotext si está instalado. Un escaneo requiere visión y renderizado local, por ejemplo pdftoppm, cuando esté disponible. Revisa todas las páginas, aunque algunas ya tengan texto. Las imágenes se inspeccionan con visión de la sesión a tamaño original. Cuando Tesseract está disponible, lectura.py ofrece además fragmentos de OCR local con coordenadas de imagen para localizar texto pequeño y cotejar filas de tablas. Verifica los fragmentos contra la captura, conserva el literal visible y usa la visión si el OCR no está disponible o no puede leer la imagen. TIFF multipágina requiere revisar todos los fotogramas con un lector local.
 
 XLSX y XLSM usan openpyxl con fórmulas literales, enlaces externos sin resolver y macros sin ejecutar. Revisa hojas ocultas, celdas combinadas, comentarios, imágenes incrustadas y gráficos cuando contengan evidencias. El helper extrae imágenes Office y enumera celdas. La conexión entre una imagen y su hoja requiere revisar los anclajes o el libro visualmente.
 
