@@ -32,3 +32,9 @@ Un error durante el trabajo conserva las áreas técnicas para diagnóstico. La 
 Al preparar el envío, pasa el Excel o CSV de personal con --personal y el de proyectos con --proyectos. Un libro con ambas hojas puede usarse para ambos parámetros. Comprueba referencias_importadas. Si los encabezados o el formato requieren lectura manual, conserva los listados y completa catalogo.json con los valores y ubicaciones verificados antes de ejecutar completar. Los listados son opcionales e independientes.
 
 Intentar siempre las dos entregas del mismo ZIP terminado, como adjunto descargable en la conversación y en Drive privado, según entrega.md. Comunicar por separado el resultado de cada transferencia.
+
+## Diagnóstico antes y después de completar
+
+Ejecutar revisar con --root y --envio. Se mantienen personal_en_listado, filas_con_nombre_detectado, filas_con_nombre_bonificado y nombres_sin_cruce. diagnostico_sin_cruce contiene una entrada por detección sin correspondencia, con documento_id, archivo, actividad, deteccion, fila_detalle, ubicacion, nombre_literal, cita y motivos. Una misma forma abreviada en dos actividades conserva dos diagnósticos aunque aparezca una sola vez en nombres_sin_cruce.
+
+listado_personal informa de registros, aliases y archivos preservados con su SHA-256. comprobacion_detalle indica filas_detalle, detecciones y si el ZIP está comprobado. Antes de completar, el estado previsto acredita únicamente la correspondencia de la extracción con las filas que se generarán. Tras completar, verificado indica que se ha abierto y contrastado el Excel dentro del ZIP y que sus enlaces resuelven a archivos incluidos. Los estados entrega_anterior y zip_pendiente describen una entrega de otros datos/versión o un ZIP ausente. Conservar las salidas existentes y seguir el procedimiento de reintento o nuevo envío según corresponda.

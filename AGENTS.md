@@ -1,4 +1,4 @@
-# Analizador de evidencias 1.4.2
+# Analizador de evidencias 1.5.0
 
 Este proyecto analiza evidencias de tareas, trabajos y participación en proyectos. Lee `NO TOCAR/AGENTS.md` y `NO TOCAR/skills/analizador-evidencias/SKILL.md` antes de trabajar.
 
@@ -11,3 +11,5 @@ Los listados de personal bonificado y códigos de proyecto son opcionales y espe
 Entregar el ZIP con el Excel de dos hojas y las evidencias por ambas vías automáticamente, como adjunto descargable en la conversación y en Drive privado, siguiendo references/entrega.md. Intentar las dos vías sin pedir elección. Si alguna falla o no está disponible, entregar por la otra e indicar la pendiente. GitHub contiene programa y plantillas. Los adjuntos, listados, extracciones, controles y resultados quedan excluidos de Git.
 
 El Excel tiene dos hojas: Resumen, una fila por documento y nueve columnas; DETALLE, once columnas y una fila por persona/tarea. Contrasta y traza cada persona con el listado bonificado opcional. Entrega solo el ZIP con el Excel y sus evidencias.
+
+Resumen conserva una fila por imagen o documento, todos sus nombres y todas sus tareas detectadas. DETALLE conserva una fila por detección de persona y actividad, incluidas menciones y destinatarios, sin cambiar encabezados. El comando revisar proporciona diagnóstico por detección sin cruce y comprueba la correspondencia extracción → DETALLE y, cuando existe, el ZIP de la misma versión y datos.

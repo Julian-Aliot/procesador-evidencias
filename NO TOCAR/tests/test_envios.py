@@ -109,7 +109,7 @@ class EnvioTests(unittest.TestCase):
         self.assertNotIn('excel', report)
         self.assertEqual(list(Path(report['zip']).parent.iterdir()), [Path(report['zip'])])
         self.assertEqual(summary['H2'].value, 'Ana García')
-        self.assertEqual(summary['I2'].value, 'Tarea de revisión del modelo')
+        self.assertEqual(summary['I2'].value, 'Tarea de revisión del modelo\n=Tarea literal')
         self.assertEqual(summary.max_row, 8)
         self.assertEqual(summary.max_column, 9)
         self.assertIsNone(summary['A2'].value)
@@ -142,6 +142,156 @@ class EnvioTests(unittest.TestCase):
         self.assertEqual(wb['Resumen']['F2'].value, 'Título global')
         self.assertIn('Varias fechas', wb['Resumen']['F2'].comment.text)
         self.assertIsNone(wb['DETALLE']['B2'].value)
+
+    def prepare_diagnostic(self):
+        roster = self.base / 'Personal_HTML.csv'
+        roster.write_text('nombre,aliases\nAna García López,ana.art\n'
+                          'Jorge Vidal Pérez,JorgeEquipo\nJorge Peña Costa,JorgeEquipo\n'
+                          'Marta Sol Pérez,marta.sol\n', encoding='utf-8')
+        self.source.write_text(
+            'Actividad 1, 19/11/2026: ana.art, JorgeEquipo y mención a Marta Sol Pérez.\n'
+            'Tarea: Modelado del personaje.\n'
+            'Actividad 2, enviado 20/11/2026: ana.art, JorgeEquipo y destinataria marta.sol.\n'
+            'Tarea: Texturizado del personaje.\n', encoding='utf-8')
+        run = [sys.executable, str(SCRIPT)]
+        prepared = json.loads(subprocess.check_output(run + ['preparar', '--root', str(self.root),
+            '--cliente', 'Cliente', '--personal', str(roster), '--archivos', str(self.source)]))
+        envio = Path(prepared['envio'])
+        data = engine.read_json(envio / 'extraccion.json')
+        def observed(value, location):
+            return {'valor': value, 'ubicacion': location, 'cita': value}
+        activities = []
+        for number, (task, day, kind) in enumerate([
+                ('Modelado del personaje', '2026-11-19', 'realizacion'),
+                ('Texturizado del personaje', '2026-11-20', 'envio')], 1):
+            location = 'Línea ' + str(number * 2 - 1)
+            activity = engine.empty_activity('')
+            activity.update(motivos_revision=[],
+                            titulo_tarea=observed(task, 'Línea ' + str(number * 2)),
+                            descripcion_tarea=observed(task, 'Línea ' + str(number * 2)),
+                            resumen=observed(task, 'Línea ' + str(number * 2)),
+                            fecha=dict(valor=day, ubicacion=location,
+                                       cita='19/11/2026' if number == 1 else 'enviado 20/11/2026'),
+                            tipo_fecha=kind)
+            activity['personas'] = [
+                dict(observed('ana.art', location), rol='autor'),
+                dict(observed('JorgeEquipo', location), rol='responsable'),
+                dict(observed('Marta Sol Pérez' if number == 1 else 'marta.sol', location),
+                     rol='mencionado' if number == 1 else 'destinatario')]
+            activities.append(activity)
+        doc = data['documentos'][0]
+        doc.update(lectura_completa=True, incidencias_documento=[], actividades=activities,
+                   resumen_documento={'descripcion_tarea': observed('Trabajo sobre el personaje', 'Documento')})
+        engine.write_json(envio / 'extraccion.json', data)
+        return envio, prepared, roster
+
+    def test_diagnostico_por_deteccion_y_resumen_con_todos_los_nombres_y_tareas(self):
+        envio, prepared, roster = self.prepare_diagnostic()
+        self.assertEqual(prepared['referencias_importadas'], {'personal': 4})
+        imported = prepared['listados_importados']['personal']
+        self.assertEqual((imported['registros'], imported['aliases']), (4, 4))
+        self.assertEqual(imported['sha256'], engine.digest(roster))
+        review = engine.finish(self.root, envio, review=True)
+        self.assertEqual(review['personal_en_listado'], 4)
+        self.assertEqual(review['filas_con_nombre_detectado'], 6)
+        self.assertEqual(review['filas_con_nombre_bonificado'], 4)
+        self.assertEqual(review['nombres_sin_cruce'], ['JorgeEquipo'])
+        self.assertEqual(review['listado_personal']['aliases'], 4)
+        self.assertEqual(review['listado_personal']['archivos'],
+                         [{'archivo': roster.name, 'sha256': engine.digest(roster)}])
+        diagnostics = review['diagnostico_sin_cruce']
+        self.assertEqual(len(diagnostics), 2)
+        self.assertEqual([d['actividad'] for d in diagnostics], [1, 2])
+        self.assertEqual([d['fila_detalle'] for d in diagnostics], [3, 6])
+        self.assertEqual([d['ubicacion'] for d in diagnostics], ['Línea 1', 'Línea 3'])
+        self.assertTrue(all(d['archivo'] == self.source.name and d['nombre_literal'] == 'JorgeEquipo'
+                            and 'ambigua' in ' '.join(d['motivos']) for d in diagnostics))
+        self.assertEqual(review['comprobacion_detalle']['estado'], 'previsto')
+        self.assertFalse(review['comprobacion_detalle']['zip_comprobado'])
+        self.assertFalse((envio / 'entrega.json').exists())
+        report = engine.finish(self.root, envio)
+        self.assertEqual((report['documentos'], report['filas_resumen'], report['filas']), (1, 1, 6))
+        book = self.workbook(report)
+        self.addCleanup(book.close)
+        summary, detail = book['Resumen'], book['DETALLE']
+        self.assertEqual([cell.value for cell in summary[1]], engine.SUMMARY_HEADERS)
+        self.assertEqual([cell.value for cell in detail[1]], engine.HEADERS)
+        self.assertEqual(summary.max_row, 2)
+        self.assertEqual(summary['B2'].value, 'ana.art\nJorgeEquipo\nMarta Sol Pérez\nmarta.sol')
+        self.assertEqual(summary['H2'].value, 'Ana García López\nMarta Sol Pérez')
+        self.assertEqual(summary['I2'].value,
+                         'Trabajo sobre el personaje\nModelado del personaje\nTexturizado del personaje')
+        self.assertIsNone(summary['E2'].value)
+        self.assertEqual([detail.cell(row, 1).value for row in range(2, 8)],
+                         ['ana.art', 'JorgeEquipo', 'Marta Sol Pérez', 'ana.art', 'JorgeEquipo', 'marta.sol'])
+        self.assertEqual([detail.cell(row, 2).value for row in range(2, 8)],
+                         ['Ana García López', None, 'Marta Sol Pérez', 'Ana García López', None, 'Marta Sol Pérez'])
+        self.assertEqual(detail['E2'].value.strftime('%Y-%m-%d'), '2026-11-19')
+        self.assertEqual(detail['E5'].value.strftime('%Y-%m-%d'), '2026-11-20')
+        self.assertIn('Fecha de referencia (envio)', detail['J5'].value)
+        self.assertIn('tipo_fecha: envio', detail['I5'].comment.text)
+        self.assertIn('enviado 20/11/2026', detail['I5'].comment.text)
+        with zipfile.ZipFile(report['zip']) as archive:
+            self.assertEqual(len(archive.namelist()), 2)
+            for row in range(2, 8):
+                target = engine.unquote(detail.cell(row, 9).hyperlink.target)
+                self.assertIn(target, archive.namelist())
+            self.assertNotIn(roster.name, archive.namelist())
+        completed_review = engine.finish(self.root, envio, review=True)
+        self.assertEqual(completed_review['comprobacion_detalle']['estado'], 'verificado')
+        self.assertTrue(completed_review['comprobacion_detalle']['zip_comprobado'])
+        self.assertEqual(completed_review['diagnostico_sin_cruce'], diagnostics)
+        self.assertEqual(engine.finish(self.root, envio), report)
+
+    def test_comprueba_correspondencia_entre_extraccion_y_detalle(self):
+        envio, _, _ = self.prepare_diagnostic()
+        extraction = engine.read_json(envio / 'extraccion.json')
+        rows, _ = engine.build_rows(engine.read_json(envio / 'manifiesto.json'), extraction,
+                                    engine.read_json(envio / 'catalogo.json'))
+        engine.verify_detection_rows(extraction, rows)
+        for wrong in [rows[:-1], rows + [rows[0]]]:
+            with self.assertRaisesRegex(ValueError, 'fila por detección'):
+                engine.verify_detection_rows(extraction, wrong)
+        altered = json.loads(json.dumps(rows, default=str))
+        altered[0]['values'][0] = 'Persona inventada'
+        with self.assertRaisesRegex(ValueError, 'fila por detección'):
+            engine.verify_detection_rows(extraction, altered)
+
+    def test_revisar_verifica_el_excel_dentro_del_zip(self):
+        envio, _, _ = self.prepare_diagnostic()
+        report = engine.finish(self.root, envio)
+        book = self.workbook(report)
+        book['DETALLE'].delete_rows(2)
+        stream = io.BytesIO()
+        book.save(stream)
+        book.close()
+        with zipfile.ZipFile(report['zip']) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        name = next(name for name in files if name.endswith('.xlsx'))
+        files[name] = stream.getvalue()
+        with zipfile.ZipFile(report['zip'], 'w') as archive:
+            for name, content in files.items():
+                archive.writestr(name, content)
+        receipt = engine.read_json(envio / 'entrega.json')
+        receipt['zip_sha256'] = engine.digest(report['zip'])
+        engine.write_json(envio / 'entrega.json', receipt)
+        with self.assertRaisesRegex(ValueError, 'recuentos de Excel|valores extraídos'):
+            engine.finish(self.root, envio, review=True)
+
+    def test_zip_con_copia_ausente_se_rechaza(self):
+        envio, _, _ = self.prepare_diagnostic()
+        report = engine.finish(self.root, envio)
+        extraction = engine.read_json(envio / 'extraccion.json')
+        manifest = engine.read_json(envio / 'manifiesto.json')
+        rows, _ = engine.build_rows(manifest, extraction, engine.read_json(envio / 'catalogo.json'))
+        summaries = engine.build_summary_rows(manifest, extraction, rows)
+        broken = self.base / 'incompleto.zip'
+        with zipfile.ZipFile(report['zip']) as source, zipfile.ZipFile(broken, 'w') as target:
+            for name in source.namelist():
+                if name.endswith('.xlsx'):
+                    target.writestr(name, source.read(name))
+        with self.assertRaisesRegex(ValueError, 'evidencias de DETALLE'):
+            engine.verify_zip(broken, rows, summaries)
 
     def test_same_client_same_files_produces_separate_shipments(self):
         first, second = self.prepare(), self.prepare()

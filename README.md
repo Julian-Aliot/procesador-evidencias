@@ -1,6 +1,6 @@
 # Analizador de evidencias
 
-Versión 1.4.2. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos mediante adjunto descargable y Google Drive privado.
+Versión 1.5.0. Proyecto independiente para usar en su propio chat con Codex. Analiza evidencias de tareas, trabajos o participación en proyectos y entrega únicamente un ZIP con el Excel de dos hojas y las copias de los documentos mediante adjunto descargable y Google Drive privado.
 
 ## Uso sencillo
 
@@ -55,3 +55,5 @@ La entrega al usuario es únicamente el ZIP. El Excel de dos hojas va dentro, ju
 En Resumen, NOMBRE DETECTADO reúne los nombres canónicos contrastados de todas las personas de la evidencia, una vez por nombre. Para DESCRIPCIÓN TAREA, redacta en resumen_documento.descripcion_tarea una frase breve de acción y objeto con valor, ubicación y cita. Por ejemplo, «Desarrollo del modelo de la cabra» o «Compositing del plano 024». Si hay varias tareas, sintetiza el trabajo acreditado. Si no se puede identificar, deja el valor vacío y anota el motivo en incidencias_documento.
 
 Al preparar el envío, pasa el Excel o CSV de personal con --personal y el de proyectos con --proyectos. Un libro con ambas hojas puede usarse para ambos parámetros. Comprueba referencias_importadas. Si los encabezados o el formato requieren lectura manual, conserva los listados y completa catalogo.json con los valores y ubicaciones verificados antes de ejecutar completar. Los listados son opcionales e independientes.
+
+El comando revisar conserva sus recuentos y nombres_sin_cruce, y añade diagnóstico por detección con archivo, ubicación, nombre literal y motivo. Muestra los registros y alias del listado importado y verifica extracción → DETALLE. Después de completar, revisa también el Excel y los enlaces dentro del ZIP actual. Resumen conserva una fila por imagen/documento con todos sus nombres y tareas; DETALLE mantiene una fila por nombre y actividad. Se conservan las hojas y sus encabezados.

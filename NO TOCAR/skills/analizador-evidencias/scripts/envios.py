@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Operaciones locales. La interpretación de los documentos corresponde al agente."""
 import argparse
+from collections import Counter
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -20,7 +22,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-VERSION = '1.4.2'
+VERSION = '1.5.0'
 HEADERS = ['NOMBRE DETECTADO', 'NOMBRE BONIFICADO', 'CÓDIGO DETECTADO', 'CÓDIGO BONIFICADO',
            'FECHA', 'TÍTULO TAREA', 'RESUMEN EVIDENCIA', 'UBICACIÓN', 'ARCHIVO EVIDENCIA',
            'REVISIÓN', 'DESCRIPCIÓN TAREA']
@@ -526,8 +528,9 @@ def build_rows(manifest, extraction, catalog):
                 kind = activity.get('tipo_fecha')
                 if kind not in {'realizacion', 'participacion', 'documento', 'envio', 'otra'}:
                     raise ValueError('Debe indicarse el tipo de fecha extraída.')
+                citations.append('tipo_fecha: ' + kind)
                 if kind not in {'realizacion', 'participacion'}:
-                    reasons.append('La fecha corresponde a ' + kind + '; la realización queda pendiente.')
+                    reasons.append('Fecha de referencia (' + kind + '); la realización queda pendiente.')
             code_matches = [matches([code], indexes['proyectos'], 'proyectos', reasons) for code in codes]
             if not codes:
                 matches([], indexes['proyectos'], 'proyectos', reasons)
@@ -541,7 +544,7 @@ def build_rows(manifest, extraction, catalog):
             elif activity.get('descripcion_tarea', {}).get('valor'):
                 source = activity['descripcion_tarea']
                 citations.append(source['ubicacion'] + ': ' + source['cita'])
-            for person in activity['personas'] or [None]:
+            for detection, person in enumerate(activity['personas'] or [None], 1):
                 person_reasons = list(reasons)
                 literal = person['valor'] if person else None
                 trace = []
@@ -562,9 +565,27 @@ def build_rows(manifest, extraction, catalog):
                     raise ValueError('Una celda supera la longitud máxima de Excel.')
                 rows.append({'documento_id': doc['id'], 'actividad': number, 'values': values,
                              'persona': literal, 'citas': '\n'.join(trace + citations)[:30000],
+                             'deteccion': detection,
+                             'fila_detalle': len(rows) + 2,
+                             'ubicacion_persona': person['ubicacion'] if person else None,
+                             'cita_persona': person['cita'] if person else None,
+                             'motivos_sin_cruce': person_reasons[len(reasons):] if person and not canonical else [],
                              'copia': Path(doc['ruta']).name})
                 counts[doc['id']] += 1
+    verify_detection_rows(extraction, rows)
     return rows, counts
+
+
+def verify_detection_rows(extraction, rows):
+    expected = Counter(
+        (doc['id'], number, detection, person['valor'] if person else None)
+        for doc in extraction['documentos']
+        for number, activity in enumerate(doc['actividades'], 1)
+        for detection, person in enumerate(activity['personas'] or [None], 1))
+    actual = Counter((row['documento_id'], row['actividad'], row['deteccion'], row['values'][0])
+                     for row in rows)
+    if actual != expected:
+        raise ValueError('DETALLE debe conservar una fila por detección y actividad de la extracción.')
 
 
 def build_summary_rows(manifest, extraction, rows):
@@ -589,7 +610,7 @@ def build_summary_rows(manifest, extraction, rows):
         title = validate_field(meta['titulo'], 'título del documento') if 'titulo' in meta else joined(5)
         summary = validate_field(meta['resumen'], 'resumen del documento') if 'resumen' in meta else joined(6)
         task = validate_field(meta['descripcion_tarea'], 'descripción tarea') if 'descripcion_tarea' in meta else None
-        task = task or joined(10)
+        task = '\n'.join(unique([task] + [r['values'][10] for r in detail]))
         if extraction.get('version') == VERSION and summary and not task and item['lectura_completa'] and not item['incidencias_documento']:
             raise ValueError('Completa descripcion_tarea con la acción y su objeto o registra por qué no se puede identificar.')
         values = [principal, '\n'.join(n for n in names if n != principal), joined(2), joined(3),
@@ -667,7 +688,7 @@ def make_excel(path, rows, summaries):
     wb.save(path)
 
 
-def verify_excel(path, rows, summaries):
+def verify_excel(path, rows, summaries, zip_members=None):
     wb = load_workbook(path)
     if wb.sheetnames != ['Resumen', 'DETALLE']:
         raise ValueError('El libro debe tener las hojas Resumen y DETALLE.')
@@ -687,7 +708,9 @@ def verify_excel(path, rows, summaries):
         link = ws.cell(number, 9).hyperlink
         if link is None or link.target != 'evidencias/' + quote(item['copia'], safe=''):
             raise ValueError('Enlace relativo incorrecto.')
-        if not (path.parent / unquote(link.target)).is_file():
+        if zip_members is not None and unquote(link.target) not in zip_members:
+            raise ValueError('El enlace de DETALLE apunta a un archivo ausente del ZIP.')
+        if zip_members is None and not (path.parent / unquote(link.target)).is_file():
             raise ValueError('El enlace apunta a una copia ausente.')
     summary = wb['Resumen']
     if ([c.value for c in summary[1]] != SUMMARY_HEADERS or summary.max_row != len(summaries) + 1
@@ -704,9 +727,23 @@ def verify_excel(path, rows, summaries):
         link = summary.cell(number, 6).hyperlink
         if link is None or link.target != 'evidencias/' + quote(item['copia'], safe=''):
             raise ValueError('Enlace del resumen incorrecto.')
-        if not (path.parent / unquote(link.target)).is_file():
+        if zip_members is not None and unquote(link.target) not in zip_members:
+            raise ValueError('El enlace de Resumen apunta a un archivo ausente del ZIP.')
+        if zip_members is None and not (path.parent / unquote(link.target)).is_file():
             raise ValueError('Copia del resumen ausente.')
     wb.close()
+
+
+def verify_zip(archive, rows, summaries):
+    with zipfile.ZipFile(archive) as source:
+        members = source.namelist()
+        books = [name for name in members if '/' not in name and name.endswith('.xlsx')]
+        if len(books) != 1 or len(set(members)) != len(members) or source.testzip() is not None:
+            raise ValueError('ZIP inválido o sin un único Excel de resultados.')
+        expected = {books[0]} | {'evidencias/' + row['copia'] for row in rows}
+        if set(members) != expected:
+            raise ValueError('El ZIP no contiene exactamente el Excel y las evidencias de DETALLE.')
+        verify_excel(io.BytesIO(source.read(books[0])), rows, summaries, zip_members=set(members))
 
 
 def verify_originals(envio, manifest):
@@ -765,8 +802,41 @@ def finish(root, envio_path, review=False):
             'filas_con_nombre_bonificado': sum(bool(r['values'][1]) for r in rows),
         }
         if review:
-            return {**personal_counts, 'nombres_sin_cruce': list(dict.fromkeys(
-                r['persona'] for r in rows if r['persona'] and not r['values'][1]))}
+            documents = {doc['id']: doc for doc in manifest['documentos']}
+            unmatched = [row for row in rows if row['persona'] and not row['values'][1]]
+            check = {'estado': 'previsto', 'filas_detalle': len(rows),
+                     'detecciones': sum(bool(row['persona']) for row in rows), 'zip_comprobado': False}
+            if receipt.exists():
+                previous = read_json(receipt)
+                if previous['datos_sha256'] != inputs_hash or previous.get('version') != VERSION:
+                    check['estado'] = 'entrega_anterior'
+                    check['motivo'] = 'La entrega existente usa otros datos o una versión anterior.'
+                else:
+                    delivered = public_zip if public_zip.is_file() else archive
+                    if not delivered.is_file():
+                        check['estado'] = 'zip_pendiente'
+                    else:
+                        if digest(delivered) != previous['zip_sha256']:
+                            raise ValueError('El ZIP de entrega ha cambiado.')
+                        verify_zip(delivered, rows, summaries)
+                        check.update(estado='verificado', zip_comprobado=True)
+            reference_folder = envio / 'listados' / 'personal'
+            return {**personal_counts,
+                    'nombres_sin_cruce': list(dict.fromkeys(row['persona'] for row in unmatched)),
+                    'diagnostico_sin_cruce': [
+                        {'documento_id': row['documento_id'],
+                         'archivo': documents[row['documento_id']]['nombre_original'],
+                         'actividad': row['actividad'], 'deteccion': row['deteccion'],
+                         'fila_detalle': row['fila_detalle'],
+                         'ubicacion': row['ubicacion_persona'], 'nombre_literal': row['persona'],
+                         'cita': row['cita_persona'], 'motivos': row['motivos_sin_cruce']}
+                        for row in unmatched],
+                    'listado_personal': {
+                        'registros': personal_counts['personal_en_listado'],
+                        'aliases': sum(len(entry.get('aliases', [])) for entry in catalog.get('personal') or []),
+                        'archivos': [{'archivo': path.name, 'sha256': digest(path)}
+                                     for path in sorted(reference_folder.glob('*')) if path.is_file()]},
+                    'comprobacion_detalle': check}
         stage = envio / ('preparacion_' + uuid.uuid4().hex)
         (stage / 'evidencias').mkdir(parents=True)
         for doc in manifest['documentos']:
@@ -781,6 +851,7 @@ def finish(root, envio_path, review=False):
             raise ValueError('No coincide el número de documentos y copias.')
         verify_originals(envio, manifest)
         create_zip(archive, stage)
+        verify_zip(archive, rows, summaries)
         report = {'version': VERSION, 'envio_id': envio.name, 'cliente': manifest['cliente'],
                   'documentos': len(manifest['documentos']), 'copias': len(manifest['documentos']),
                   'filas': len(rows), 'filas_resumen': len(summaries), 'entregables': ['zip'], 'filas_por_documento': counts,
@@ -849,6 +920,7 @@ def main():
             inputs = {path.resolve() for path, _ in selected_files(args.archivos)}
             if any(path.resolve() in inputs for path in references.values()):
                 raise ValueError('Selecciona los listados aparte de los documentos de evidencia.')
+            reference_hashes = {kind: digest(path) for kind, path in references.items()}
             catalog = {kind: import_catalog(path, kind) for kind, path in references.items()}
             result = prepare(args.root, args.cliente, args.archivos)
             if references:
@@ -856,10 +928,17 @@ def main():
                     folder = Path(result['envio']) / 'listados' / kind
                     folder.mkdir(parents=True)
                     shutil.copyfile(path, folder / path.name)
+                    if digest(folder / path.name) != reference_hashes[kind] or digest(path) != reference_hashes[kind]:
+                        raise ValueError('Un listado ha cambiado durante su importación.')
                 stored = read_json(result['catalogo'])
                 stored.update(catalog)
                 write_json(result['catalogo'], stored)
                 result['referencias_importadas'] = {kind: len(entries) for kind, entries in catalog.items()}
+                result['listados_importados'] = {
+                    kind: {'archivo': path.name, 'sha256': reference_hashes[kind],
+                           'registros': len(catalog[kind]),
+                           'aliases': sum(len(entry.get('aliases', [])) for entry in catalog[kind])}
+                    for kind, path in references.items()}
         else:
             if not args.envio:
                 parser.error('revisar y completar requieren --envio')

@@ -42,7 +42,7 @@ Cada documento puede incluir `resumen_documento`, objeto con `nombre_principal`,
 
 En actividades, vincula únicamente personas realmente relacionadas con la tarea y conserva sus roles. El generador desdobla cada actividad en una fila por persona (o una fila pendiente si no hay personas). Las coincidencias se contrastan y trazan individualmente. No crees duplicados artificiales ni relaciones por mera proximidad textual.
 
-En Resumen, NOMBRE DETECTADO reúne los nombres canónicos contrastados de todas las personas de la evidencia, una vez por nombre. Para DESCRIPCIÓN TAREA, redacta en resumen_documento.descripcion_tarea una frase breve de acción y objeto con valor, ubicación y cita. Por ejemplo, «Desarrollo del modelo de la cabra» o «Compositing del plano 024». Si hay varias tareas, sintetiza el trabajo acreditado. Si no se puede identificar, deja el valor vacío y anota el motivo en incidencias_documento.
+En Resumen, NOMBRE DETECTADO reúne los nombres canónicos contrastados de todas las personas de la evidencia, una vez por nombre. Para DESCRIPCIÓN TAREA, redacta en resumen_documento.descripcion_tarea una frase breve de acción y objeto con valor, ubicación y cita. Por ejemplo, «Desarrollo del modelo de la cabra» o «Compositing del plano 024». Si hay varias tareas, conservar una descripción por actividad y redactar además la síntesis documental. El generador mantiene todas las tareas distintas de DETALLE en DESCRIPCIÓN TAREA de Resumen, junto a la síntesis aportada, mediante saltos de línea. Si no se puede identificar, deja el valor vacío y anota el motivo en incidencias_documento.
 
 En capturas, transcribe códigos junto con sus prefijos o sufijos visibles en codigos_proyecto, con región y cita. Conserva cada nombre literal. Si es dudosa la correspondencia de identidad, añade identidad_dudosa: true a esa persona.
 
@@ -55,3 +55,7 @@ Ejemplo ficticio de una cuenta con un perfil visible en la misma captura. Transc
 ```
 
 Si únicamente se ve la cuenta y hay prueba del sufijo de equipo, usa por ejemplo `"sufijo_equipo":{"valor":"Nube","ubicacion":"Cabecera e historial","cita":"Equipo Nube · Luz.Nube · Mario.Nube"}`. Usa el mismo ámbito solo si puedes identificar el mismo servicio y espacio de cuentas. Un nombre de pila suelto no identifica una cuenta reutilizable.
+
+Antes de cerrar la lectura de cada documento, repasar las personas visibles y comprobar que todas estén registradas en personas[] de la actividad correspondiente. Una mención o un destinatario puede producir una detección con su rol observado. Conservar su ubicación y cita. Mantener los usuarios abreviados en valor. Los perfiles y alias sirven para el contraste del nombre bonificado. Las personas mencionadas en el texto libre del resumen también deben tener su detección documentada cuando sean identificables en la evidencia.
+
+Conservar una fecha completa por actividad. Cuando varias actividades tienen fechas distintas, separarlas en DETALLE. La fecha global de Resumen permanece vacía si se observan fechas diferentes. Las fechas de documento o envío se presentan como fecha de referencia en REVISIÓN; tipo_fecha, ubicación y cita se conservan en la extracción y la trazabilidad del Excel. Una fecha incompleta o ambigua usa valor null, conservando el texto observado en la cita o el motivo.
